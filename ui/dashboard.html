@@ -1,14 +1,725 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Intelligent UI</title><style>
-:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0c0c10;color:#f5f5f7}*{box-sizing:border-box}body{margin:0;padding:18px;background:radial-gradient(900px 420px at 50% -10%,#31245c 0%,#111119 45%,#0c0c10 100%)}main{max-width:980px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.brand{font-size:12px;color:#a9a0ff;letter-spacing:.14em;text-transform:uppercase}.title{font-size:26px;font-weight:700;margin:3px 0}.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}.panel{grid-column:span 6;background:#17171f;border:1px solid #2a2935;border-radius:18px;padding:18px;box-shadow:0 16px 45px #0003}.panel.wide{grid-column:span 12}.panel h2{font-size:15px;margin:0 0 12px;color:#d8d5e8}.body{color:#b9b7c7;line-height:1.6}.metric{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #2a2935;color:#c8c6d1}.metric:last-child{border:0}.status{color:#65e6ad}.table{width:100%;border-collapse:collapse;font-size:13px}.table th,.table td{text-align:left;padding:10px 8px;border-bottom:1px solid #2a2935}.table th{color:#9f9bad;font-weight:500}.chart{width:100%;height:180px}.form-row{display:grid;gap:6px;margin:10px 0}.form-row label{font-size:12px;color:#aaa7b9}.form-row input,.form-row select{border:1px solid #363442;background:#101016;color:#f8f7ff;padding:10px 11px;border-radius:10px;outline:none}.actions{display:flex;gap:9px;flex-wrap:wrap}.btn{border:1px solid #45415d;background:#242034;color:#f8f7ff;border-radius:10px;padding:10px 14px;cursor:pointer}.btn:hover{background:#312950}.btn.primary{border-color:#8b5cf6;background:#6d42d7}.toast{position:fixed;right:18px;bottom:18px;background:#262338;border:1px solid #595080;padding:10px 14px;border-radius:10px;display:none}.empty{color:#8d8a9e;padding:30px;text-align:center}@media(max-width:700px){.panel,.panel.wide{grid-column:span 12}}
-</style></head><body><main><div class="top"><div><div class="brand">Gemini Connected App</div><div id="title" class="title">Intelligent UI</div></div><div id="state" class="brand">READY</div></div><div id="app" class="grid"><div class="empty">等待 Gemini 返回界面数据…</div></div></main><div id="toast" class="toast"></div><script>
-const pending=new Map();let seq=1;
-function rpc(method,params){return new Promise((resolve,reject)=>{const id=seq++;pending.set(id,{resolve,reject});parent.postMessage({jsonrpc:"2.0",id,method,params},"*");setTimeout(()=>{if(pending.has(id)){pending.delete(id);reject(new Error("Host timeout"))}},15000)})}
-window.addEventListener("message",e=>{const m=e.data||{};if(m.id&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.error?p.reject(new Error(m.error.message||"Host error")):p.resolve(m.result);return}if(m.method==="ui/notifications/tool-result")renderResult(m.params?.result||m.params||m);});
-function esc(v){return String(v??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]))}
-function toast(s){const el=document.getElementById("toast");el.textContent=s;el.style.display="block";setTimeout(()=>el.style.display="none",2200)}
-function renderResult(result){let ui=result?.structuredContent||result; if(!ui||!Array.isArray(ui.components)){const text=(result?.content||[]).find(x=>x.type==="text")?.text||"";try{ui=JSON.parse(text)}catch{ui=null}} if(!ui)return;document.getElementById("state").textContent="LIVE";document.getElementById("title").textContent=ui.title||"Intelligent UI";document.getElementById("app").innerHTML="";for(const c of ui.components||[])document.getElementById("app").insertAdjacentHTML("beforeend",component(c));wire();}
-function component(c){const head=`<h2>${esc(c.title||"")}</h2>`;if(c.type==="card")return `<section class="panel wide">${head}<div class="body">${esc(c.body||"")}</div></section>`;if(c.type==="table")return `<section class="panel wide">${head}<table class="table"><thead><tr>${(c.columns||[]).map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${(c.rows||[]).map(r=>`<tr>${r.map(x=>`<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></section>`;if(c.type==="chart")return `<section class="panel wide">${head}<svg class="chart" viewBox="0 0 700 180" role="img" aria-label="${esc(c.title)}"><path d="M40 145H680M40 20V145" stroke="#3b3948"/><polyline fill="none" stroke="#a78bfa" stroke-width="4" points="${(c.series?.[0]?.values||[]).map((v,i)=>`${55+i*145},${145-(v/100)*115}`).join(" ")}"/>${(c.series?.[0]?.values||[]).map((v,i)=>`<circle cx="${55+i*145}" cy="${145-(v/100)*115}" r="5" fill="#d8b4fe"/>`).join("")}<text x="45" y="170" fill="#8d8a9e" font-size="11">${(c.labels||[]).map(esc).join("   ")}</text></svg></section>`;if(c.type==="form")return `<section class="panel">${head}<form data-form-id="${esc(c.id)}">${(c.fields||[]).map(f=>`<div class="form-row"><label>${esc(f.label)}</label>${f.type==="select"?`<select name="${esc(f.id)}">${(f.options||[]).map(o=>`<option ${o===f.value?"selected":""}>${esc(o)}</option>`).join("")}</select>`:`<input name="${esc(f.id)}" value="${esc(f.value||"")}"/>`}</div>`).join("")}</form></section>`;if(c.type==="actions")return `<section class="panel">${head}<div class="actions">${(c.actions||[]).map(a=>`<button class="btn ${a.tone==="primary"?"primary":""}" data-tool="${esc(a.tool)}">${esc(a.label)}</button>`).join("")}</div></section>`;return ""}
-function wire(){document.querySelectorAll("[data-tool]").forEach(btn=>btn.addEventListener("click",async()=>{btn.disabled=true;toast("正在处理…");const form=document.querySelector("form");const args={};if(form)new FormData(form).forEach((v,k)=>args[k]=v);try{const result=await rpc("tools/call",{name:btn.dataset.tool,arguments:args});renderResult(result);toast("已完成")}catch(e){toast(e.message)}finally{btn.disabled=false}}))}
-rpc("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:"gemini-intelligent-ui",version:"0.1.0"},appCapabilities:{}}).then(()=>rpc("ui/notifications/initialized",{})).catch(()=>{});
-</script></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Intelligent UI</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-primary: var(--color-background-primary, #111118);
+      --bg-secondary: var(--color-background-secondary, #181822);
+      --bg-tertiary: var(--color-background-tertiary, #222230);
+      --text-primary: var(--color-text-primary, #f5f5f7);
+      --text-secondary: var(--color-text-secondary, #a8a6ba);
+      --border-primary: var(--color-border-primary, #2c2b3a);
+      --accent: var(--color-ring-primary, #7c5cff);
+      --accent-hover: #6a48f5;
+      --success: var(--color-text-success, #34d399);
+      --warning: var(--color-text-warning, #fbbf24);
+      --radius-lg: var(--border-radius-lg, 14px);
+      --radius-md: var(--border-radius-md, 10px);
+      --font-family: var(--font-sans, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: var(--font-family);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    main {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .title {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 2px 0 0;
+      line-height: 1.25;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border-primary);
+      background: var(--bg-secondary);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+    .badge.live {
+      color: var(--success);
+      border-color: color-mix(in srgb, var(--success) 45%, var(--border-primary));
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .panel {
+      grid-column: span 6;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+    }
+    .panel.wide {
+      grid-column: span 12;
+    }
+    .panel-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .panel h2 {
+      font-size: 14px;
+      font-weight: 600;
+      margin: 0;
+      color: var(--text-primary);
+    }
+    .panel-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .card-body {
+      color: var(--text-secondary);
+      margin: 0;
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .table th, .table td {
+      text-align: left;
+      padding: 8px 6px;
+      border-bottom: 1px solid var(--border-primary);
+    }
+    .table tr:last-child td {
+      border-bottom: 0;
+    }
+    .table th {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+    .chart {
+      width: 100%;
+      height: 164px;
+      display: block;
+    }
+    .form-row {
+      display: grid;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .form-row:last-child {
+      margin-bottom: 0;
+    }
+    .form-row label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .form-row input, .form-row select {
+      width: 100%;
+      min-height: 36px;
+      border: 1px solid var(--border-primary);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      padding: 7px 10px;
+      border-radius: var(--radius-md);
+      font: inherit;
+    }
+    .form-row input:focus, .form-row select:focus, .btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .btn {
+      min-height: 36px;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-primary);
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .btn.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+    .btn-sm {
+      min-height: 28px;
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+    .confirm-bar {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--border-primary));
+      background: var(--bg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .confirm-text {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .status-line {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-height: 18px;
+    }
+    .empty {
+      grid-column: span 12;
+      color: var(--text-secondary);
+      padding: 24px 12px;
+      text-align: center;
+      border: 1px dashed var(--border-primary);
+      border-radius: var(--radius-lg);
+    }
+    @media (max-width: 640px) {
+      .panel, .panel.wide { grid-column: span 12; }
+    }
+  </style>
+</head>
+<body>
+  <main id="root">
+    <div class="topbar">
+      <div>
+        <div class="eyebrow">Gemini Connected App · MCP Apps</div>
+        <h1 id="title" class="title">Intelligent UI</h1>
+      </div>
+      <div class="topbar-right">
+        <button id="fullscreenBtn" class="btn btn-sm" type="button" hidden>全屏</button>
+        <span id="state" class="badge">CONNECTING</span>
+      </div>
+    </div>
+    <div id="app" class="grid" aria-live="polite">
+      <div class="empty">正在等待宿主下发界面数据…</div>
+    </div>
+    <div id="statusLine" class="status-line" role="status" aria-live="polite"></div>
+  </main>
+
+  <script>
+/*__MCP_APPS_SDK_INLINE__*/
+  </script>
+  <script>
+    (function () {
+      const ALLOWED_TYPES = new Set(["card", "table", "chart", "form", "actions"]);
+      const ALLOWED_TOOLS = new Set(["show_intelligent_dashboard", "refresh_dashboard", "confirm_action"]);
+      const sdk = window.__MCP_APPS_SDK__ || {};
+      const AppClass = sdk.App;
+      const applyDocumentTheme = sdk.applyDocumentTheme || function () {};
+      const applyHostStyleVariables = sdk.applyHostStyleVariables || function () {};
+      const applyHostFonts = sdk.applyHostFonts || function () {};
+
+      const titleEl = document.getElementById("title");
+      const stateEl = document.getElementById("state");
+      const appEl = document.getElementById("app");
+      const statusEl = document.getElementById("statusLine");
+      const fsBtn = document.getElementById("fullscreenBtn");
+
+      let appInstance = null;
+      let currentDisplayMode = "inline";
+      let pendingConfirmTool = null;
+      let isStandalone = window.parent === window;
+
+      function setStatus(msg) {
+        statusEl.textContent = msg || "";
+      }
+
+      function setBadge(label, live) {
+        stateEl.textContent = label;
+        stateEl.classList.toggle("live", Boolean(live));
+      }
+
+      function safeStr(v, max) {
+        return String(v == null ? "" : v).slice(0, max || 2000);
+      }
+
+      function parseSurface(payload) {
+        if (!payload) return null;
+        if (payload.structuredContent && Array.isArray(payload.structuredContent.components)) {
+          return payload.structuredContent;
+        }
+        if (Array.isArray(payload.components)) {
+          return payload;
+        }
+        const blocks = Array.isArray(payload.content) ? payload.content : [];
+        for (const block of blocks) {
+          if (block && block.type === "text" && typeof block.text === "string") {
+            try {
+              const parsed = JSON.parse(block.text);
+              if (parsed && Array.isArray(parsed.components)) return parsed;
+            } catch (_) {
+              // ignore non-JSON text blocks
+            }
+          }
+        }
+        return null;
+      }
+
+      function reportSize() {
+        if (!appInstance || typeof appInstance.sendSizeChanged !== "function") return;
+        const rect = document.documentElement.getBoundingClientRect();
+        const height = Math.ceil(Math.max(document.body.scrollHeight, rect.height, 200));
+        const width = Math.ceil(rect.width || document.documentElement.clientWidth || 640);
+        try {
+          appInstance.sendSizeChanged({ width, height });
+        } catch (_) {}
+      }
+
+      function createEl(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined) el.textContent = safeStr(text);
+        return el;
+      }
+
+      function renderCard(c) {
+        const sec = createEl("section", "panel wide");
+        const head = createEl("div", "panel-head");
+        head.appendChild(createEl("h2", "", c.title || "概览"));
+        if (c.meta) head.appendChild(createEl("span", "panel-meta", c.meta));
+        sec.appendChild(head);
+        sec.appendChild(createEl("p", "card-body", c.body || ""));
+        return sec;
+      }
+
+      function renderTable(c) {
+        const sec = createEl("section", "panel wide");
+        const head = createEl("div", "panel-head");
+        head.appendChild(createEl("h2", "", c.title || "指标"));
+        sec.appendChild(head);
+
+        const wrap = createEl("div", "table-wrap");
+        const table = createEl("table", "table");
+        const thead = document.createElement("thead");
+        const headRow = document.createElement("tr");
+        for (const col of Array.isArray(c.columns) ? c.columns : []) {
+          headRow.appendChild(createEl("th", "", col));
+        }
+        thead.appendChild(headRow);
+        table.appendChild(thead);
+
+        const tbody = document.createElement("tbody");
+        for (const row of Array.isArray(c.rows) ? c.rows : []) {
+          const tr = document.createElement("tr");
+          for (const cell of Array.isArray(row) ? row : []) {
+            tr.appendChild(createEl("td", "", cell));
+          }
+          tbody.appendChild(tr);
+        }
+        table.appendChild(tbody);
+        wrap.appendChild(table);
+        sec.appendChild(wrap);
+        return sec;
+      }
+
+      function renderChart(c) {
+        const sec = createEl("section", "panel wide");
+        const head = createEl("div", "panel-head");
+        head.appendChild(createEl("h2", "", c.title || "趋势"));
+        const seriesName = c.series && c.series[0] && c.series[0].name ? c.series[0].name : "";
+        if (seriesName) head.appendChild(createEl("span", "panel-meta", seriesName));
+        sec.appendChild(head);
+
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("class", "chart");
+        svg.setAttribute("viewBox", "0 0 700 164");
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", safeStr(c.title || "执行趋势"));
+
+        const axis = document.createElementNS(ns, "path");
+        axis.setAttribute("d", "M40 132 H670 M40 18 V132");
+        axis.setAttribute("stroke", "currentColor");
+        axis.setAttribute("stroke-opacity", "0.22");
+        svg.appendChild(axis);
+
+        const values = (c.series && c.series[0] && Array.isArray(c.series[0].values))
+          ? c.series[0].values.map((v) => Math.max(0, Math.min(100, Number(v) || 0)))
+          : [];
+        const labels = Array.isArray(c.labels) ? c.labels : [];
+        const step = values.length > 1 ? 590 / (values.length - 1) : 0;
+        const pts = values.map((v, i) => {
+          const x = Math.round(55 + i * step);
+          const y = Math.round(132 - (v / 100) * 104);
+          return { x, y, v, label: labels[i] || String(i + 1) };
+        });
+
+        if (pts.length > 0) {
+          const poly = document.createElementNS(ns, "polyline");
+          poly.setAttribute("fill", "none");
+          poly.setAttribute("stroke", "#8b5cf6");
+          poly.setAttribute("stroke-width", "3.5");
+          poly.setAttribute("points", pts.map((p) => `${p.x},${p.y}`).join(" "));
+          svg.appendChild(poly);
+
+          for (const p of pts) {
+            const dot = document.createElementNS(ns, "circle");
+            dot.setAttribute("cx", String(p.x));
+            dot.setAttribute("cy", String(p.y));
+            dot.setAttribute("r", "4.5");
+            dot.setAttribute("fill", "#c4b5fd");
+            svg.appendChild(dot);
+
+            const valText = document.createElementNS(ns, "text");
+            valText.setAttribute("x", String(p.x));
+            valText.setAttribute("y", String(Math.max(14, p.y - 8)));
+            valText.setAttribute("text-anchor", "middle");
+            valText.setAttribute("fill", "currentColor");
+            valText.setAttribute("fill-opacity", "0.75");
+            valText.setAttribute("font-size", "11");
+            valText.textContent = String(p.v);
+            svg.appendChild(valText);
+
+            const lbl = document.createElementNS(ns, "text");
+            lbl.setAttribute("x", String(p.x));
+            lbl.setAttribute("y", "152");
+            lbl.setAttribute("text-anchor", "middle");
+            lbl.setAttribute("fill", "currentColor");
+            lbl.setAttribute("fill-opacity", "0.6");
+            lbl.setAttribute("font-size", "11");
+            lbl.textContent = safeStr(p.label, 24);
+            svg.appendChild(lbl);
+          }
+        }
+
+        sec.appendChild(svg);
+        return sec;
+      }
+
+      function renderForm(c) {
+        const sec = createEl("section", "panel");
+        const head = createEl("div", "panel-head");
+        head.appendChild(createEl("h2", "", c.title || "表单"));
+        sec.appendChild(head);
+
+        const form = document.createElement("form");
+        form.dataset.formId = safeStr(c.id || "workflow-form", 64);
+        form.addEventListener("submit", (ev) => ev.preventDefault());
+
+        for (const f of Array.isArray(c.fields) ? c.fields : []) {
+          const row = createEl("div", "form-row");
+          const fieldId = "field-" + safeStr(f.id || "x", 64);
+          const label = createEl("label", "", f.label || f.id || "");
+          label.setAttribute("for", fieldId);
+          row.appendChild(label);
+
+          if (f.type === "select") {
+            const select = document.createElement("select");
+            select.id = fieldId;
+            select.name = safeStr(f.id, 64);
+            for (const optVal of Array.isArray(f.options) ? f.options : []) {
+              const opt = document.createElement("option");
+              opt.value = safeStr(optVal, 100);
+              opt.textContent = safeStr(optVal, 100);
+              if (optVal === f.value) opt.selected = true;
+              select.appendChild(opt);
+            }
+            row.appendChild(select);
+          } else {
+            const input = document.createElement("input");
+            input.id = fieldId;
+            input.type = "text";
+            input.name = safeStr(f.id, 64);
+            input.value = safeStr(f.value || "", 500);
+            row.appendChild(input);
+          }
+          form.appendChild(row);
+        }
+
+        sec.appendChild(form);
+        return sec;
+      }
+
+      function collectFormArgs() {
+        const form = appEl.querySelector("form");
+        const args = {};
+        if (!form) return args;
+        new FormData(form).forEach((v, k) => {
+          args[k] = safeStr(v, 500);
+        });
+        return args;
+      }
+
+      async function invokeServerTool(toolName, rawArgs) {
+        if (!ALLOWED_TOOLS.has(toolName)) {
+          setStatus("已阻止未注册工具调用：" + toolName);
+          return;
+        }
+        const args = toolName === "refresh_dashboard"
+          ? { reason: rawArgs.goal ? "用户请求刷新（目标：" + rawArgs.goal + "）" : "用户手动刷新面板" }
+          : { goal: rawArgs.goal, priority: rawArgs.priority };
+
+        if (!appInstance || isStandalone) {
+          // Local preview fallback when opened directly outside an MCP Apps host.
+          const simulated = {
+            version: "0.1",
+            kind: "a2ui.surface",
+            title: toolName === "confirm_action" ? "操作已确认（独立预览）" : "数据已刷新（独立预览）",
+            updatedAt: new Date().toISOString().slice(11, 19) + " UTC",
+            components: [
+              { id: "hero", type: "card", title: toolName === "confirm_action" ? "操作已确认（独立预览）" : "数据已刷新（独立预览）", body: "目标：" + (args.goal || "继续优化当前流程") + "，优先级：" + (args.priority || "高"), meta: "独立预览模式" },
+              { id: "metrics", type: "table", title: "关键指标", columns: ["指标", "数值", "状态"], rows: [["响应延迟", "380 ms", "正常"], ["工具调用", "13", "完成"], ["白名单校验", "通过", "正常"]] },
+              { id: "trend", type: "chart", title: "执行趋势", chart: "line", labels: ["09:00", "10:00", "11:00", "12:00", "13:00"], series: [{ name: "任务完成率 (%)", values: [48, 62, 70, 84, 96] }] },
+              { id: "form", type: "form", title: "调整工作流", fields: [{ id: "goal", label: "目标", type: "text", value: args.goal || "继续优化当前流程" }, { id: "priority", label: "优先级", type: "select", options: ["高", "中", "低"], value: args.priority || "高" }] },
+              { id: "actions", type: "actions", title: "下一步操作", actions: [{ id: "refresh", label: "刷新数据", tool: "refresh_dashboard", mode: "readonly", requiresConfirmation: false }, { id: "approve", label: "确认执行", tool: "confirm_action", tone: "primary", mode: "write", requiresConfirmation: true }] }
+            ]
+          };
+          renderSurface(simulated);
+          setStatus("独立预览模式：已模拟 " + toolName + " 回调。");
+          return;
+        }
+
+        setStatus("正在通过 MCP tools/call 执行 " + toolName + " …");
+        try {
+          const result = await appInstance.callServerTool({ name: toolName, arguments: args });
+          const nextSurface = parseSurface(result);
+          if (nextSurface) {
+            renderSurface(nextSurface);
+            setStatus("已完成：" + toolName);
+          } else {
+            setStatus("工具已执行，但返回内容未包含可渲染组件。");
+          }
+        } catch (err) {
+          setStatus("调用失败：" + (err && err.message ? err.message : String(err)));
+        }
+      }
+
+      function renderActions(c) {
+        const sec = createEl("section", "panel");
+        const head = createEl("div", "panel-head");
+        head.appendChild(createEl("h2", "", c.title || "操作"));
+        sec.appendChild(head);
+
+        const row = createEl("div", "actions");
+        const confirmMount = document.createElement("div");
+
+        function clearConfirm() {
+          pendingConfirmTool = null;
+          confirmMount.innerHTML = "";
+          reportSize();
+        }
+
+        function showInlineConfirm(action) {
+          pendingConfirmTool = action.tool;
+          confirmMount.innerHTML = "";
+          const bar = createEl("div", "confirm-bar");
+          bar.appendChild(createEl("span", "confirm-text", `「${safeStr(action.label, 40)}」属于变更操作，确认后将回调服务端 ${action.tool}。`));
+          const btnGroup = createEl("div", "actions");
+
+          const cancelBtn = createEl("button", "btn btn-sm", "取消");
+          cancelBtn.type = "button";
+          cancelBtn.addEventListener("click", clearConfirm);
+
+          const okBtn = createEl("button", "btn btn-sm primary", "确认提交");
+          okBtn.type = "button";
+          okBtn.addEventListener("click", async () => {
+            okBtn.disabled = true;
+            cancelBtn.disabled = true;
+            const formArgs = collectFormArgs();
+            clearConfirm();
+            await invokeServerTool(action.tool, formArgs);
+          });
+
+          btnGroup.appendChild(cancelBtn);
+          btnGroup.appendChild(okBtn);
+          bar.appendChild(btnGroup);
+          confirmMount.appendChild(bar);
+          reportSize();
+        }
+
+        for (const a of Array.isArray(c.actions) ? c.actions : []) {
+          if (!ALLOWED_TOOLS.has(a.tool)) continue;
+          const btn = createEl("button", a.tone === "primary" ? "btn primary" : "btn", a.label || a.tool);
+          btn.type = "button";
+          btn.addEventListener("click", async () => {
+            if (a.requiresConfirmation) {
+              showInlineConfirm(a);
+              return;
+            }
+            btn.disabled = true;
+            clearConfirm();
+            try {
+              await invokeServerTool(a.tool, collectFormArgs());
+            } finally {
+              btn.disabled = false;
+            }
+          });
+          row.appendChild(btn);
+        }
+
+        sec.appendChild(row);
+        sec.appendChild(confirmMount);
+        return sec;
+      }
+
+      function renderSurface(ui) {
+        if (!ui || !Array.isArray(ui.components)) return;
+        titleEl.textContent = safeStr(ui.title || "Intelligent UI", 120);
+        setBadge(isStandalone ? "PREVIEW" : "LIVE", true);
+        appEl.innerHTML = "";
+        for (const c of ui.components) {
+          if (!c || !ALLOWED_TYPES.has(c.type)) continue;
+          let node = null;
+          if (c.type === "card") node = renderCard(c);
+          else if (c.type === "table") node = renderTable(c);
+          else if (c.type === "chart") node = renderChart(c);
+          else if (c.type === "form") node = renderForm(c);
+          else if (c.type === "actions") node = renderActions(c);
+          if (node) appEl.appendChild(node);
+        }
+        requestAnimationFrame(reportSize);
+      }
+
+      function applyHostCtx(ctx) {
+        if (!ctx) return;
+        if (ctx.theme) applyDocumentTheme(ctx.theme);
+        if (ctx.styles && ctx.styles.variables) applyHostStyleVariables(ctx.styles.variables);
+        if (ctx.styles && ctx.styles.css && ctx.styles.css.fonts) applyHostFonts(ctx.styles.css.fonts);
+        if (ctx.displayMode) currentDisplayMode = ctx.displayMode;
+        if (Array.isArray(ctx.availableDisplayModes) && ctx.availableDisplayModes.includes("fullscreen")) {
+          fsBtn.hidden = false;
+          fsBtn.textContent = currentDisplayMode === "fullscreen" ? "退出全屏" : "全屏";
+        }
+        if (ctx.safeAreaInsets) {
+          const pad = ctx.safeAreaInsets;
+          document.body.style.paddingTop = (pad.top || 0) + "px";
+          document.body.style.paddingBottom = (pad.bottom || 0) + "px";
+        }
+      }
+
+      fsBtn.addEventListener("click", async () => {
+        if (!appInstance || typeof appInstance.requestDisplayMode !== "function") return;
+        const target = currentDisplayMode === "fullscreen" ? "inline" : "fullscreen";
+        try {
+          const res = await appInstance.requestDisplayMode({ mode: target });
+          if (res && res.mode) currentDisplayMode = res.mode;
+          fsBtn.textContent = currentDisplayMode === "fullscreen" ? "退出全屏" : "全屏";
+        } catch (err) {
+          setStatus("切换显示模式失败：" + (err && err.message ? err.message : String(err)));
+        }
+      });
+
+      async function boot() {
+        if (isStandalone || typeof AppClass !== "function") {
+          renderSurface({
+            version: "0.1",
+            kind: "a2ui.surface",
+            title: "Intelligent UI 工作台（独立预览）",
+            updatedAt: new Date().toISOString().slice(11, 19) + " UTC",
+            components: [
+              { id: "hero", type: "card", title: "Intelligent UI 工作台（独立预览）", body: "当前在独立浏览器页面中打开；在 MCP Apps 宿主中将自动与宿主完成 ui/initialize 握手并接收工具结果。", meta: "独立预览" },
+              { id: "metrics", type: "table", title: "关键指标", columns: ["指标", "数值", "状态"], rows: [["响应延迟", "420 ms", "正常"], ["工具调用", "12", "完成"], ["白名单校验", "通过", "正常"]] },
+              { id: "trend", type: "chart", title: "执行趋势", chart: "line", labels: ["09:00", "10:00", "11:00", "12:00", "13:00"], series: [{ name: "任务完成率 (%)", values: [42, 58, 63, 78, 92] }] },
+              { id: "form", type: "form", title: "调整工作流", fields: [{ id: "goal", label: "目标", type: "text", value: "继续优化当前流程" }, { id: "priority", label: "优先级", type: "select", options: ["高", "中", "低"], value: "高" }] },
+              { id: "actions", type: "actions", title: "下一步操作", actions: [{ id: "refresh", label: "刷新数据", tool: "refresh_dashboard", mode: "readonly", requiresConfirmation: false }, { id: "approve", label: "确认执行", tool: "confirm_action", tone: "primary", mode: "write", requiresConfirmation: true }] }
+            ]
+          });
+          setStatus("当前为独立预览模式；在 Gemini / MCP Apps iframe 中会自动切换为实时宿主模式。");
+          return;
+        }
+
+        const app = new AppClass({ name: "gemini-intelligent-ui", version: "0.1.0" }, {});
+        appInstance = app;
+
+        app.ontoolinput = (params) => {
+          setBadge("LOADING", false);
+          if (params && params.arguments && params.arguments.title) {
+            titleEl.textContent = safeStr(params.arguments.title, 120);
+          }
+          setStatus("正在接收工具执行结果…");
+          reportSize();
+        };
+
+        app.ontoolresult = (result) => {
+          const ui = parseSurface(result);
+          if (ui) {
+            renderSurface(ui);
+            setStatus("已连接宿主并渲染最新数据。");
+          } else {
+            setBadge("NO DATA", false);
+            setStatus("收到工具结果，但未解析出白名单组件。");
+          }
+        };
+
+        app.ontoolcancelled = (params) => {
+          setBadge("CANCELLED", false);
+          setStatus("工具调用已取消" + (params && params.reason ? "：" + params.reason : ""));
+        };
+
+        app.onhostcontextchanged = (ctx) => {
+          applyHostCtx(ctx);
+          reportSize();
+        };
+
+        try {
+          await app.connect();
+          setBadge("CONNECTED", true);
+          applyHostCtx(app.getHostContext());
+          reportSize();
+        } catch (err) {
+          setBadge("ERROR", false);
+          setStatus("MCP Apps 宿主握手失败：" + (err && err.message ? err.message : String(err)));
+        }
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
