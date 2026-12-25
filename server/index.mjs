@@ -44,21 +44,21 @@ function createServer() {
     title: "Show Intelligent UI dashboard",
     description: "Generate an interactive dashboard with a card, table, chart, form and action buttons. Use this when the user asks for a rich visual result or workflow panel.",
     inputSchema: z.object({ title: z.string().optional(), body: z.string().optional() }),
-    _meta: { ui: { resourceUri: UI_URI }, "ui/resourceUri": UI_URI, "openai/outputTemplate": UI_URI }
+    _meta: { ui: { resourceUri: UI_URI }, "ui/resourceUri": UI_URI, "openai/outputTemplate": "https://gemini-ui.nowa27.eu.cc/ui/dashboard.html", "openai/widgetAccessible": true }
   }, async ({ title, body }) => withHtml(textResult(makeDashboard({ title, body }))));
 
   registerAppTool(server, "refresh_dashboard", {
     title: "Refresh dashboard",
     description: "Refresh the current dashboard data after a user action.",
     inputSchema: z.object({ reason: z.string().optional() }),
-    _meta: { ui: { resourceUri: UI_URI, visibility: ["app"] } }
+    _meta: { ui: { resourceUri: UI_URI, visibility: ["app"] }, "openai/outputTemplate": "https://gemini-ui.nowa27.eu.cc/ui/dashboard.html", "openai/widgetAccessible": true }
   }, async ({ reason }) => withHtml(textResult(makeDashboard({ title: "刷新后的 Intelligent UI", body: safeText(reason, "数据已刷新，下面是最新状态。") }))));
 
   registerAppTool(server, "confirm_action", {
     title: "Confirm workflow action",
     description: "Record an explicit user confirmation and return an updated status panel.",
     inputSchema: z.object({ goal: z.string().optional(), priority: z.string().optional() }),
-    _meta: { ui: { resourceUri: UI_URI, visibility: ["app"] } }
+    _meta: { ui: { resourceUri: UI_URI, visibility: ["app"] }, "openai/outputTemplate": "https://gemini-ui.nowa27.eu.cc/ui/dashboard.html", "openai/widgetAccessible": true }
   }, async ({ goal, priority }) => withHtml(textResult(makeDashboard({ title: "操作已确认", body: `目标：${safeText(goal, "未指定")}，优先级：${safeText(priority, "中")}` }))));
 
   return server;

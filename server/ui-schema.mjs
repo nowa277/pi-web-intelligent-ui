@@ -1,4 +1,5 @@
 export const UI_URI = "ui://gemini-intelligent-ui/dashboard.html";
+export const PUBLIC_UI_URI = "https://gemini-ui.nowa27.eu.cc/ui/dashboard.html";
 
 export function safeText(value, fallback = "") {
   return typeof value === "string" ? value.slice(0, 2000) : fallback;
@@ -28,12 +29,13 @@ export function textResult(ui, note = "已生成交互式界面") {
     _meta: {
       ui: { resourceUri: UI_URI },
       "ui/resourceUri": UI_URI,
-      "openai/outputTemplate": UI_URI,
-      "openai/widget": { uri: UI_URI, mimeType: "text/html;profile=mcp-app" }
+      "openai/outputTemplate": PUBLIC_UI_URI,
+      "openai/widget": { uri: PUBLIC_UI_URI, mimeType: "text/html" },
+      "openai/widgetAccessible": true
     },
     content: [
       { type: "text", text: note },
-      { type: "resource_link", uri: UI_URI, name: "Intelligent UI Dashboard", mimeType: "text/html;profile=mcp-app" },
+      { type: "resource_link", uri: PUBLIC_UI_URI, name: "Intelligent UI Dashboard", mimeType: "text/html" },
       { type: "text", text: JSON.stringify(ui) }
     ],
     structuredContent: ui
