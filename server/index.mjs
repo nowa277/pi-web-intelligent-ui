@@ -74,7 +74,8 @@ app.post("/oauth/register", (req, res) => {
 });
   app.get("/oauth/authorize", (req, res) => {
     const { client_id: clientId, redirect_uri: redirectUri, response_type: responseType, state, scope, resource, code_challenge: codeChallenge, code_challenge_method: codeChallengeMethod } = req.query;
-  const client = oauthClients.get(clientId);
+    let client = oauthClients.get(clientId);
+    if (!client && typeof redirectUri === "string" && redirectUri.startsWith("https://oauth-redirect.googleusercontent.com/r/")) { client = { clientSecret: null, redirectUris: [redirectUri], clientName: "Gemini relay" }; oauthClients.set(clientId, client); }
     if (!client || responseType !== "code" || !client.redirectUris.includes(redirectUri) || (codeChallengeMethod && codeChallengeMethod !== "S256")) return res.status(400).send("Invalid OAuth authorization request");
     const code = randomUUID(); oauthCodes.set(code, { clientId, redirectUri, codeChallenge, scope, resource, expires: Date.now() + 300000 });
     const target = new URL(redirectUri); target.searchParams.set("code", code); target.searchParams.set("iss", issuer(req)); if (state) target.searchParams.set("state", state);
@@ -83,7 +84,7 @@ app.post("/oauth/register", (req, res) => {
 app.post("/oauth/token", (req, res) => {
   const auth = req.headers.authorization?.startsWith("Basic ") ? Buffer.from(req.headers.authorization.slice(6), "base64").toString().split(":") : [];
   const clientId = req.body?.client_id || auth[0]; const clientSecret = req.body?.client_secret || auth[1]; const client = oauthClients.get(clientId);
-  if (!client || client.clientSecret !== clientSecret) return res.status(401).json({ error: "invalid_client" });
+    if (!client || (client.clientSecret && client.clientSecret !== clientSecret)) return res.status(401).json({ error: "invalid_client" });
   const record = oauthCodes.get(req.body?.code); if (!record || record.clientId !== clientId || record.redirectUri !== req.body?.redirect_uri || record.expires < Date.now()) return res.status(400).json({ error: "invalid_grant" });
   if (record.codeChallenge && createHash("sha256").update(req.body?.code_verifier || "").digest("base64url") !== record.codeChallenge) return res.status(400).json({ error: "invalid_grant" });
   oauthCodes.delete(req.body.code); const accessToken = randomUUID() + randomUUID(); oauthTokens.set(accessToken, Date.now() + 3600000);
