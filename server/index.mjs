@@ -52,6 +52,21 @@ function createServer() {
 }
 
 const app = createMcpExpressApp({ host: process.env.HOST || "0.0.0.0" });
+  // Gemini's OAuth token exchange uses the standard URL-encoded form body.
+  // The MCP Express helper parses JSON, so parse this media type explicitly
+  // before the OAuth endpoints inspect req.body.
+  app.use((req, res, next) => {
+    const contentType = req.headers["content-type"] || "";
+    if (req.method !== "POST" || !contentType.includes("application/x-www-form-urlencoded") || req.body !== undefined) return next();
+    let raw = "";
+    req.setEncoding("utf8");
+    req.on("data", chunk => { raw += chunk; });
+    req.on("end", () => {
+      req.body = Object.fromEntries(new URLSearchParams(raw));
+      next();
+    });
+    req.on("error", next);
+  });
 app.use((req, _res, next) => { console.log(`[request] ${req.method} ${req.originalUrl}`); next(); });
 app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes("*") || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error("Origin not allowed")); }, exposedHeaders: ["Mcp-Session-Id"], allowedHeaders: ["Content-Type", "Mcp-Session-Id", "Authorization", "Accept"] }));
 app.use((req, res, next) => { if (req.path === "/health") return res.json({ ok: true, name: "gemini-intelligent-ui" }); next(); });
