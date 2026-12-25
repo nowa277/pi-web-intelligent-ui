@@ -35,7 +35,7 @@ function createServer() {
     ...result,
     // Put the embedded MCP App resource first. Some hosts inspect only the
     // first content block when deciding whether to create the sandbox iframe.
-    content: [{ type: "resource", resource: { uri: UI_URI, mimeType: RESOURCE_MIME_TYPE, text: UI_HTML, _meta: { ui: { resourceUri: UI_URI } } } }, ...result.content]
+    content: [{ type: "resource", resource: { uri: UI_URI, mimeType: RESOURCE_MIME_TYPE, text: UI_HTML } }, ...result.content]
   });
   registerAppResource(server, "Intelligent UI Dashboard", UI_URI, {
     description: "Secure declarative dashboard with cards, tables, charts, forms and actions",
