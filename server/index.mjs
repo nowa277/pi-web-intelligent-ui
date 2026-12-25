@@ -107,7 +107,7 @@ app.post("/oauth/register", (req, res) => {
     const target = new URL(redirectUri); target.searchParams.set("code", code); target.searchParams.set("iss", issuer(req)); if (state) target.searchParams.set("state", state);
   return res.redirect(target.toString());
 });
-app.post("/oauth/token", (req, res) => {
+app.post("/oauth/token", async (req, res) => {
   const auth = req.headers.authorization?.startsWith("Basic ") ? Buffer.from(req.headers.authorization.slice(6), "base64").toString().split(":") : [];
   const clientId = req.body?.client_id || auth[0]; const clientSecret = req.body?.client_secret || auth[1]; const client = oauthClients.get(clientId);
     const relayClient = client?.redirectUris?.some(uri => typeof uri === "string" && uri.startsWith("https://oauth-redirect.googleusercontent.com/r/"));
