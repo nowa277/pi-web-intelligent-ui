@@ -118,6 +118,7 @@ app.post("/oauth/token", (req, res) => {
     return res.status(401).json({ error: "Unauthorized", message: "Bearer access token required" });
 });
 app.post("/mcp", async (req, res) => {
+  if (req.body?.method) console.log(`[mcp] method=${req.body.method} tool=${req.body.params?.name || ""}`);
   const sessionId = req.headers["mcp-session-id"];
   if (sessionId && sessions.has(sessionId)) return sessions.get(sessionId).transport.handleRequest(req, res, req.body);
   if (sessionId) return res.status(404).json({ jsonrpc: "2.0", error: { code: -32001, message: "Session not found" }, id: null });
