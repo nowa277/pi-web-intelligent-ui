@@ -1,0 +1,13 @@
+@layer pi-web-base {
+  .piwui-ghost-host { position: relative !important; }
+  .piwui-ghost { position: absolute; inset: 0; padding: inherit; font: inherit; line-height: inherit; color: color-mix(in srgb, currentColor 42%, transparent); pointer-events: none; white-space: pre-wrap; overflow: hidden; z-index: 1; }
+  .piwui-ghost-label { position: absolute; right: 8px; bottom: 6px; padding: 2px 6px; border-radius: 5px; font-size: 10px; color: var(--pi-muted, #8a8f98); background: color-mix(in srgb, currentColor 8%, transparent); }
+  .piwui-control { display: inline-flex; align-items: center; gap: 5px; border: 1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius: 7px; background: transparent; color: inherit; padding: 4px 8px; font: inherit; cursor: pointer; }
+  .piwui-control[data-active="true"] { color: var(--pi-accent, #7c8cff); border-color: color-mix(in srgb, var(--pi-accent, #7c8cff) 50%, transparent); }
+  .piwui-card { margin: 10px 0; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 12px; padding: 14px; background: color-mix(in srgb, currentColor 4%, transparent); }
+  .piwui-card h3 { margin: 0 0 8px; font-size: 14px; }
+  .piwui-card p { margin: 0 0 10px; white-space: pre-wrap; }
+  .piwui-card button { margin: 4px 6px 0 0; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); border-radius: 7px; padding: 6px 10px; background: transparent; color: inherit; cursor: pointer; }
+  .piwui-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .piwui-table th, .piwui-table td { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent); text-align: left; }
+}
