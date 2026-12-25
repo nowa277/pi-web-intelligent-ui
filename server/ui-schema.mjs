@@ -22,5 +22,15 @@ export function makeDashboard(input = {}) {
 }
 
 export function textResult(ui, note = "已生成交互式界面") {
-  return { content: [{ type: "text", text: note }, { type: "text", text: JSON.stringify(ui) }], structuredContent: ui };
+  return {
+    // Keep a readable fallback while explicitly advertising the MCP App view
+    // on the tool result itself. Some hosts inspect only result metadata.
+    _meta: { ui: { resourceUri: UI_URI }, "ui/resourceUri": UI_URI },
+    content: [
+      { type: "text", text: note },
+      { type: "resource_link", uri: UI_URI, name: "Intelligent UI Dashboard", mimeType: "text/html;profile=mcp-app" },
+      { type: "text", text: JSON.stringify(ui) }
+    ],
+    structuredContent: ui
+  };
 }

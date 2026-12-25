@@ -129,6 +129,7 @@ app.post("/mcp", async (req, res) => {
   return transport.handleRequest(req, res, req.body);
 });
 app.get("/mcp", async (req, res) => { const id = req.headers["mcp-session-id"]; if (!id || !sessions.has(id)) return res.status(400).end(); return sessions.get(id).transport.handleRequest(req, res); });
+app.get("/ui/dashboard.html", (_req, res) => res.type("html").send(UI_HTML));
 app.delete("/mcp", async (req, res) => { const id = req.headers["mcp-session-id"]; if (!id || !sessions.has(id)) return res.status(404).end(); return sessions.get(id).transport.handleRequest(req, res); });
 const port = Number(process.env.PORT || 8787);
 app.listen(port, () => console.log(`gemini-intelligent-ui MCP server listening on http://localhost:${port}/mcp`));
