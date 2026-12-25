@@ -1,47 +1,39 @@
-# PI WEB Intelligent UI
+# Gemini Intelligent UI
 
-A browser and server plugin for [PI WEB](https://github.com/jmfederico/pi-web). It adds Tab-to-accept next-prompt prediction to the composer and a safe structured-message renderer for basic interactive cards, tables, progress panels, and action buttons.
+A deployable Gemini Connected App built on MCP Apps UI resources and an A2UI-style declarative component model. It provides a high-end conversational workbench with cards, tables, charts, forms and safe action buttons.
 
-## Features
+## What it does
 
-The plugin observes the active PI WEB composer and requests one short next-step prompt after an idle assistant turn. The suggestion is shown as ghost text and can be accepted with Tab or the right arrow. Escape and any typed character dismiss it. Requests are cancelled when the editor, session, or model changes. The server uses an OpenAI-compatible endpoint and never exposes the API key to the browser.
+The MCP server exposes `show_intelligent_dashboard`, `refresh_dashboard` and `confirm_action`. The first tool returns structured UI data and links to a sandboxed `ui://gemini-intelligent-ui/dashboard.html` resource. The resource renders the dashboard without executing model-provided HTML or JavaScript. Buttons call app-only MCP tools through the host bridge, so interactions remain auditable and explicit.
 
-The plugin also renders the custom transcript message `pi-web.intelligent-ui`. A companion Pi extension provides `/ui <JSON>` for testing or for agent workflows. Supported card kinds are `card`, `table`, `progress`, and `actions`. HTML and JavaScript returned by a model are never inserted into the page.
+The UI schema is deliberately small and declarative. Components are `card`, `table`, `chart`, `form` and `actions`. You can replace `makeDashboard()` with real data from your API, database or agent workflow while retaining the same secure renderer.
 
-## Install
+## Run locally
 
-Install this package through PI WEB's Packages & plugins settings, or place the package directory in the PI WEB plugin directory used by your installation. The package manifest declares both `browser/pi-web-plugin.js` and `server/server-plugin.js`.
-
-Install the companion Pi extension into `~/.pi/agent/extensions/intelligent-ui-extension.mjs` if you want the `/ui` command and custom-message producer.
-
-## Configure
-
-Set these environment variables on the PI WEB server host before starting PI WEB:
-
-```sh
-export PI_WEB_INTELLIGENT_UI_BASE_URL=https://api.openai.com/v1
-export PI_WEB_INTELLIGENT_UI_API_KEY=your-key
-export PI_WEB_INTELLIGENT_UI_MODEL=gpt-6-luna
-export PI_WEB_INTELLIGENT_UI_PROTOCOL=chat
+```bash
+npm install
+npm start
 ```
 
-For a local or compatible provider, replace the base URL and model. `responses` is also accepted as `PI_WEB_INTELLIGENT_UI_PROTOCOL`. For prediction, use a fast model with no or minimal reasoning. A model such as `gpt-6-luna` is a sensible default. You can use `muse-spark-1.3` with minimal reasoning when prediction quality matters more than latency.
+The MCP endpoint is `http://localhost:8787/mcp`. Gemini Connected Apps requires a reachable HTTPS endpoint, so use a trusted reverse proxy or tunnel during development. The health check is `GET /health`.
 
-## Structured UI example
+## Connect to Gemini
 
-```text
-/ui {"kind":"actions","title":"验证结果","body":"测试已经完成。","actions":[{"label":"查看失败项","prompt":"列出失败的测试并修复它们"}]}
-```
+In Gemini Web, open Connected Apps or Gemini Apps Developer Mode and add the HTTPS MCP endpoint. The account and region eligibility rules are controlled by Google. Once connected, ask Gemini in English to “show the Intelligent UI dashboard” or ask for a visual workflow. The client must support MCP Apps UI resources to render the embedded interface. Clients without UI support still receive the tool's text and structured JSON fallback.
 
-The plugin uses the current PI WEB browser plugin API v5 and the paired server-plugin peer API. It is designed for `jmfederico/pi-web`. Other Pi-Web forks may require changing the manifest or plugin entrypoint.
+For production, terminate TLS at a reverse proxy, add OAuth 2.1 or another authenticated gateway, restrict CORS to the Gemini host, and keep the MCP server behind access controls. Do not put provider API keys in the HTML resource. This starter does not call a model itself because Gemini supplies the model and conversation context. Your business API credentials belong on the server side.
 
-## Development
+## A2UI direction
 
-```sh
+The returned `a2ui.surface` object is an A2UI-style declarative surface. For a production deployment, map the component catalog to the official A2UI renderer used by your target host, or extend the current renderer with additional allow-listed components such as date pickers, timeline, kanban, map, approval step and file preview. Do not accept arbitrary component names or executable code from model output.
+
+## Tests
+
+```bash
 npm test
 npm run check
 ```
 
-## Security boundary
+## License
 
-Prediction requests contain recent visible transcript text. The plugin does not send files or tool credentials. Interactive actions become prompts and do not execute commands directly. Keep PI WEB behind trusted access controls because PI WEB plugins run with the permissions granted by the host.
+MIT
