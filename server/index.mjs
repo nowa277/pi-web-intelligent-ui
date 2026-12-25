@@ -54,7 +54,7 @@ function createServer() {
 const app = createMcpExpressApp({ host: process.env.HOST || "0.0.0.0" });
 app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes("*") || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error("Origin not allowed")); }, exposedHeaders: ["Mcp-Session-Id"], allowedHeaders: ["Content-Type", "Mcp-Session-Id", "Authorization", "Accept"] }));
 app.use((req, res, next) => { if (req.path === "/health") return res.json({ ok: true, name: "gemini-intelligent-ui" }); next(); });
-function issuer(req) { return `${req.protocol}://${req.get("host")}`; }
+function issuer(req) { return `${req.get("x-forwarded-proto") || req.protocol}://${req.get("host")}`; }
 function oauthMetadata(req) {
   const base = issuer(req);
   return { issuer: base, authorization_endpoint: `${base}/oauth/authorize`, token_endpoint: `${base}/oauth/token`, registration_endpoint: `${base}/oauth/register`, response_types_supported: ["code"], grant_types_supported: ["authorization_code"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic"] };
