@@ -14,6 +14,8 @@ import { makeDashboard, textResult, UI_URI, safeText } from "./ui-schema.mjs";
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const UI_HTML = await readFile(path.join(ROOT, "../ui/dashboard.html"), "utf8");
 const sessions = new Map();
+const AUTH_TOKEN = process.env.MCP_ACCESS_TOKEN || "";
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "https://gemini.google.com,https://g.co").split(",").map(x => x.trim()).filter(Boolean);
 
 function createServer() {
   const server = new McpServer({ name: "gemini-intelligent-ui", version: "0.1.0" });
@@ -47,8 +49,14 @@ function createServer() {
 }
 
 const app = createMcpExpressApp({ host: process.env.HOST || "0.0.0.0" });
-app.use(cors({ origin: true, exposedHeaders: ["Mcp-Session-Id"] }));
+app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes("*") || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error("Origin not allowed")); }, exposedHeaders: ["Mcp-Session-Id"], allowedHeaders: ["Content-Type", "Mcp-Session-Id", "Authorization", "Accept"] }));
 app.use((req, res, next) => { if (req.path === "/health") return res.json({ ok: true, name: "gemini-intelligent-ui" }); next(); });
+app.use("/mcp", (req, res, next) => {
+  if (!AUTH_TOKEN) return next();
+  const header = req.headers.authorization || "";
+  if (header === `Bearer ${AUTH_TOKEN}`) return next();
+  return res.status(401).json({ error: "Unauthorized", message: "Bearer access token required" });
+});
 app.post("/mcp", async (req, res) => {
   const sessionId = req.headers["mcp-session-id"];
   if (sessionId && sessions.has(sessionId)) return sessions.get(sessionId).transport.handleRequest(req, res, req.body);
