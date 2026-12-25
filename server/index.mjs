@@ -57,9 +57,9 @@ app.use((req, res, next) => { if (req.path === "/health") return res.json({ ok: 
 function issuer(req) { return `${req.get("x-forwarded-proto") || req.protocol}://${req.get("host")}`; }
 function oauthMetadata(req) {
   const base = issuer(req);
-  return { issuer: base, authorization_endpoint: `${base}/oauth/authorize`, token_endpoint: `${base}/oauth/token`, registration_endpoint: `${base}/oauth/register`, response_types_supported: ["code"], grant_types_supported: ["authorization_code"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic"] };
+  return { issuer: base, authorization_endpoint: `${base}/oauth/authorize`, token_endpoint: `${base}/oauth/token`, registration_endpoint: `${base}/oauth/register`, response_types_supported: ["code"], grant_types_supported: ["authorization_code"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic"], scopes_supported: ["mcp"] };
 }
-const protectedResource = (req, res) => { const base = issuer(req); res.json({ resource: `${base}/mcp`, authorization_servers: [base], bearer_methods_supported: ["header"] }); };
+  const protectedResource = (req, res) => { const base = issuer(req); res.json({ resource: `${base}/mcp`, authorization_servers: [base], bearer_methods_supported: ["header"], scopes_supported: ["mcp"] }); };
 app.get("/.well-known/oauth-protected-resource", protectedResource);
 app.get("/.well-known/oauth-protected-resource/mcp", protectedResource);
 app.get("/.well-known/oauth-authorization-server", (req, res) => res.json(oauthMetadata(req)));
@@ -71,12 +71,12 @@ app.post("/oauth/register", (req, res) => {
   oauthClients.set(clientId, { clientSecret, redirectUris, clientName: req.body.client_name || "Gemini" });
   return res.status(201).json({ client_id: clientId, client_secret: clientSecret, client_name: req.body.client_name || "Gemini", redirect_uris: redirectUris, token_endpoint_auth_method: "client_secret_post" });
 });
-app.get("/oauth/authorize", (req, res) => {
-  const { client_id: clientId, redirect_uri: redirectUri, response_type: responseType, state, code_challenge: codeChallenge } = req.query;
+  app.get("/oauth/authorize", (req, res) => {
+    const { client_id: clientId, redirect_uri: redirectUri, response_type: responseType, state, scope, resource, code_challenge: codeChallenge, code_challenge_method: codeChallengeMethod } = req.query;
   const client = oauthClients.get(clientId);
-  if (!client || responseType !== "code" || !client.redirectUris.includes(redirectUri)) return res.status(400).send("Invalid OAuth authorization request");
-  const code = randomUUID(); oauthCodes.set(code, { clientId, redirectUri, codeChallenge, expires: Date.now() + 300000 });
-  const target = new URL(redirectUri); target.searchParams.set("code", code); if (state) target.searchParams.set("state", state);
+    if (!client || responseType !== "code" || !client.redirectUris.includes(redirectUri) || (codeChallengeMethod && codeChallengeMethod !== "S256")) return res.status(400).send("Invalid OAuth authorization request");
+    const code = randomUUID(); oauthCodes.set(code, { clientId, redirectUri, codeChallenge, scope, resource, expires: Date.now() + 300000 });
+    const target = new URL(redirectUri); target.searchParams.set("code", code); target.searchParams.set("iss", issuer(req)); if (state) target.searchParams.set("state", state);
   return res.redirect(target.toString());
 });
 app.post("/oauth/token", (req, res) => {
@@ -88,12 +88,13 @@ app.post("/oauth/token", (req, res) => {
   oauthCodes.delete(req.body.code); const accessToken = randomUUID() + randomUUID(); oauthTokens.set(accessToken, Date.now() + 3600000);
   return res.json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600 });
 });
-app.use("/mcp", (req, res, next) => {
+  app.use("/mcp", (req, res, next) => {
   if (!AUTH_TOKEN) return next();
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
   if (token === AUTH_TOKEN || (oauthTokens.has(token) && oauthTokens.get(token) > Date.now())) return next();
-  return res.status(401).json({ error: "Unauthorized", message: "Bearer access token required" });
+    const base = issuer(req); res.set("WWW-Authenticate", `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`);
+    return res.status(401).json({ error: "Unauthorized", message: "Bearer access token required" });
 });
 app.post("/mcp", async (req, res) => {
   const sessionId = req.headers["mcp-session-id"];
