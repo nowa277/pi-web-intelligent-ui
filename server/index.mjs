@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -16,6 +16,9 @@ const UI_HTML = await readFile(path.join(ROOT, "../ui/dashboard.html"), "utf8");
 const sessions = new Map();
 const AUTH_TOKEN = process.env.MCP_ACCESS_TOKEN || "";
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "https://gemini.google.com,https://g.co").split(",").map(x => x.trim()).filter(Boolean);
+const oauthClients = new Map();
+const oauthCodes = new Map();
+const oauthTokens = new Map();
 
 function createServer() {
   const server = new McpServer({ name: "gemini-intelligent-ui", version: "0.1.0" });
@@ -51,10 +54,45 @@ function createServer() {
 const app = createMcpExpressApp({ host: process.env.HOST || "0.0.0.0" });
 app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes("*") || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error("Origin not allowed")); }, exposedHeaders: ["Mcp-Session-Id"], allowedHeaders: ["Content-Type", "Mcp-Session-Id", "Authorization", "Accept"] }));
 app.use((req, res, next) => { if (req.path === "/health") return res.json({ ok: true, name: "gemini-intelligent-ui" }); next(); });
+function issuer(req) { return `${req.protocol}://${req.get("host")}`; }
+function oauthMetadata(req) {
+  const base = issuer(req);
+  return { issuer: base, authorization_endpoint: `${base}/oauth/authorize`, token_endpoint: `${base}/oauth/token`, registration_endpoint: `${base}/oauth/register`, response_types_supported: ["code"], grant_types_supported: ["authorization_code"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["client_secret_post", "client_secret_basic"] };
+}
+const protectedResource = (req, res) => { const base = issuer(req); res.json({ resource: `${base}/mcp`, authorization_servers: [base], bearer_methods_supported: ["header"] }); };
+app.get("/.well-known/oauth-protected-resource", protectedResource);
+app.get("/.well-known/oauth-protected-resource/mcp", protectedResource);
+app.get("/.well-known/oauth-authorization-server", (req, res) => res.json(oauthMetadata(req)));
+app.post("/oauth/register", (req, res) => {
+  const redirectUris = Array.isArray(req.body?.redirect_uris) ? req.body.redirect_uris : [];
+  if (!redirectUris.length) return res.status(400).json({ error: "invalid_client_metadata", error_description: "redirect_uris required" });
+  const clientId = randomUUID();
+  const clientSecret = randomUUID() + randomUUID();
+  oauthClients.set(clientId, { clientSecret, redirectUris, clientName: req.body.client_name || "Gemini" });
+  return res.status(201).json({ client_id: clientId, client_secret: clientSecret, client_name: req.body.client_name || "Gemini", redirect_uris: redirectUris, token_endpoint_auth_method: "client_secret_post" });
+});
+app.get("/oauth/authorize", (req, res) => {
+  const { client_id: clientId, redirect_uri: redirectUri, response_type: responseType, state, code_challenge: codeChallenge } = req.query;
+  const client = oauthClients.get(clientId);
+  if (!client || responseType !== "code" || !client.redirectUris.includes(redirectUri)) return res.status(400).send("Invalid OAuth authorization request");
+  const code = randomUUID(); oauthCodes.set(code, { clientId, redirectUri, codeChallenge, expires: Date.now() + 300000 });
+  const target = new URL(redirectUri); target.searchParams.set("code", code); if (state) target.searchParams.set("state", state);
+  return res.redirect(target.toString());
+});
+app.post("/oauth/token", (req, res) => {
+  const auth = req.headers.authorization?.startsWith("Basic ") ? Buffer.from(req.headers.authorization.slice(6), "base64").toString().split(":") : [];
+  const clientId = req.body?.client_id || auth[0]; const clientSecret = req.body?.client_secret || auth[1]; const client = oauthClients.get(clientId);
+  if (!client || client.clientSecret !== clientSecret) return res.status(401).json({ error: "invalid_client" });
+  const record = oauthCodes.get(req.body?.code); if (!record || record.clientId !== clientId || record.redirectUri !== req.body?.redirect_uri || record.expires < Date.now()) return res.status(400).json({ error: "invalid_grant" });
+  if (record.codeChallenge && createHash("sha256").update(req.body?.code_verifier || "").digest("base64url") !== record.codeChallenge) return res.status(400).json({ error: "invalid_grant" });
+  oauthCodes.delete(req.body.code); const accessToken = randomUUID() + randomUUID(); oauthTokens.set(accessToken, Date.now() + 3600000);
+  return res.json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600 });
+});
 app.use("/mcp", (req, res, next) => {
   if (!AUTH_TOKEN) return next();
   const header = req.headers.authorization || "";
-  if (header === `Bearer ${AUTH_TOKEN}`) return next();
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (token === AUTH_TOKEN || (oauthTokens.has(token) && oauthTokens.get(token) > Date.now())) return next();
   return res.status(401).json({ error: "Unauthorized", message: "Bearer access token required" });
 });
 app.post("/mcp", async (req, res) => {
