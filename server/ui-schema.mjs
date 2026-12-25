@@ -34,7 +34,7 @@ export function textResult(ui, note = "已生成交互式界面") {
       "openai/widgetAccessible": true
     },
     content: [
-      { type: "resource_link", uri: PUBLIC_UI_URI, name: "Intelligent UI Dashboard", mimeType: "text/html" },
+      { type: "resource_link", uri: UI_URI, name: "Intelligent UI Dashboard", mimeType: "text/html;profile=mcp-app" },
       { type: "text", text: `${note}\n\n打开交互式面板：[Gemini Intelligent UI Dashboard](${PUBLIC_UI_URI})` }
     ],
     structuredContent: ui
