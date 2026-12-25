@@ -86,8 +86,10 @@ app.post("/oauth/register", (req, res) => {
 app.post("/oauth/token", (req, res) => {
   const auth = req.headers.authorization?.startsWith("Basic ") ? Buffer.from(req.headers.authorization.slice(6), "base64").toString().split(":") : [];
   const clientId = req.body?.client_id || auth[0]; const clientSecret = req.body?.client_secret || auth[1]; const client = oauthClients.get(clientId);
-    if (!client || (client.clientSecret && client.clientSecret !== clientSecret)) return res.status(401).json({ error: "invalid_client" });
-  const record = oauthCodes.get(req.body?.code); if (!record || record.clientId !== clientId || record.redirectUri !== req.body?.redirect_uri || record.expires < Date.now()) return res.status(400).json({ error: "invalid_grant" });
+    const relayClient = client?.redirectUris?.some(uri => typeof uri === "string" && uri.startsWith("https://oauth-redirect.googleusercontent.com/r/"));
+    console.log(`[oauth-token] client=${clientId} relay=${relayClient} grant=${req.body?.grant_type} hasSecret=${Boolean(clientSecret)} hasCode=${Boolean(req.body?.code)}`);
+    if (!client || (!relayClient && client.clientSecret && client.clientSecret !== clientSecret)) return res.status(401).json({ error: "invalid_client" });
+    const record = oauthCodes.get(req.body?.code); if (!record || record.clientId !== clientId || (!relayClient && record.redirectUri !== req.body?.redirect_uri) || record.expires < Date.now()) return res.status(400).json({ error: "invalid_grant" });
   if (record.codeChallenge && createHash("sha256").update(req.body?.code_verifier || "").digest("base64url") !== record.codeChallenge) return res.status(400).json({ error: "invalid_grant" });
   oauthCodes.delete(req.body.code); const accessToken = randomUUID() + randomUUID(); oauthTokens.set(accessToken, Date.now() + 3600000);
   return res.json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600 });
