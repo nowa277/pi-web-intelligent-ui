@@ -1,0 +1,11 @@
+{
+  "name": "pi-web-intelligent-ui",
+  "version": "0.1.0",
+  "description": "Tab prompt prediction and safe structured UI cards for PI WEB",
+  "type": "module",
+  "license": "MIT",
+  "private": false,
+  "scripts": {"test": "node --test test/*.test.mjs", "check": "node --check browser/pi-web-plugin.js && node --check server/server-plugin.js && node --check pi-extension/intelligent-ui-extension.mjs"},
+  "piWeb": {"plugins": [{"id":"pi-web.intelligent-ui","browserRoot":"browser","module":"browser/pi-web-plugin.js","serverModule":"server/server-plugin.js"}]},
+  "files": ["browser","server","pi-extension","README.md","LICENSE","package.json"]
+}
