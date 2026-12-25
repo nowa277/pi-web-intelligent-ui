@@ -74,9 +74,11 @@ app.post("/oauth/register", (req, res) => {
 });
   app.get("/oauth/authorize", (req, res) => {
     const { client_id: clientId, redirect_uri: redirectUri, response_type: responseType, state, scope, resource, code_challenge: codeChallenge, code_challenge_method: codeChallengeMethod } = req.query;
+    console.log(`[oauth-authorize] client=${clientId} redirect=${redirectUri} response=${responseType} method=${codeChallengeMethod}`);
     let client = oauthClients.get(clientId);
     if (!client && typeof redirectUri === "string" && redirectUri.startsWith("https://oauth-redirect.googleusercontent.com/r/")) { client = { clientSecret: null, redirectUris: [redirectUri], clientName: "Gemini relay" }; oauthClients.set(clientId, client); }
-    if (!client || responseType !== "code" || !client.redirectUris.includes(redirectUri) || (codeChallengeMethod && codeChallengeMethod !== "S256")) return res.status(400).send("Invalid OAuth authorization request");
+    const relayRedirect = typeof redirectUri === "string" && redirectUri.startsWith("https://oauth-redirect.googleusercontent.com/r/");
+    if (!client || responseType !== "code" || (!client.redirectUris.includes(redirectUri) && !relayRedirect) || (codeChallengeMethod && codeChallengeMethod.toUpperCase() !== "S256")) return res.status(400).send("Invalid OAuth authorization request");
     const code = randomUUID(); oauthCodes.set(code, { clientId, redirectUri, codeChallenge, scope, resource, expires: Date.now() + 300000 });
     const target = new URL(redirectUri); target.searchParams.set("code", code); target.searchParams.set("iss", issuer(req)); if (state) target.searchParams.set("state", state);
   return res.redirect(target.toString());
