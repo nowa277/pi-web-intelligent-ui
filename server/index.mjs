@@ -30,7 +30,22 @@ async function persistTokens() {
 }
 
 function createServer() {
-  const server = new McpServer({ name: "gemini-intelligent-ui", version: "0.1.0" });
+  // Advertise MCP Apps capability during initialize. Hosts only load ui://
+  // resources when this extension is negotiated explicitly.
+  const server = new McpServer(
+    { name: "gemini-intelligent-ui", version: "0.1.0" },
+    {
+      capabilities: {
+        tools: { listChanged: true },
+        resources: { listChanged: true },
+        extensions: {
+          "io.modelcontextprotocol/ui": {
+            mimeTypes: [RESOURCE_MIME_TYPE]
+          }
+        }
+      }
+    }
+  );
   const withHtml = result => ({
     ...result,
     content: [...result.content, { type: "resource", resource: { uri: UI_URI, mimeType: RESOURCE_MIME_TYPE, text: UI_HTML } }]
