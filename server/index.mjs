@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -19,6 +19,15 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS || "https://gemini.google.co
 const oauthClients = new Map();
 const oauthCodes = new Map();
 const oauthTokens = new Map();
+const STATE_DIR = process.env.STATE_DIR || "/data";
+const TOKEN_FILE = path.join(STATE_DIR, "oauth-tokens.json");
+try {
+  const saved = JSON.parse(await readFile(TOKEN_FILE, "utf8"));
+  for (const [token, expires] of Object.entries(saved)) if (Number(expires) > Date.now()) oauthTokens.set(token, Number(expires));
+} catch {}
+async function persistTokens() {
+  try { await mkdir(STATE_DIR, { recursive: true }); await writeFile(TOKEN_FILE, JSON.stringify(Object.fromEntries(oauthTokens)), { mode: 0o600 }); } catch (error) { console.error("[oauth-token] persist failed", error.message); }
+}
 
 function createServer() {
   const server = new McpServer({ name: "gemini-intelligent-ui", version: "0.1.0" });
@@ -107,6 +116,7 @@ app.post("/oauth/token", (req, res) => {
     const record = oauthCodes.get(req.body?.code); if (!record || record.clientId !== clientId || (!relayClient && record.redirectUri !== req.body?.redirect_uri) || record.expires < Date.now()) return res.status(400).json({ error: "invalid_grant" });
   if (record.codeChallenge && createHash("sha256").update(req.body?.code_verifier || "").digest("base64url") !== record.codeChallenge) return res.status(400).json({ error: "invalid_grant" });
   oauthCodes.delete(req.body.code); const accessToken = randomUUID() + randomUUID(); oauthTokens.set(accessToken, Date.now() + 3600000);
+  await persistTokens();
   return res.json({ access_token: accessToken, token_type: "Bearer", expires_in: 3600 });
 });
   app.use("/mcp", (req, res, next) => {
